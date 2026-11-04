@@ -25,7 +25,7 @@ import { buildBoard } from "./map.js";
  * Slip-n-Slide: once per turn, landing on water — on a move or during a free bounce — is another free bounce.
  * First move of the turn: leave 1 slime token on the hex you started from, and pay
  * that point before anything on the landing hex counts. You always keep at least 1 slime.
- * You cannot step straight back onto that hex with the next ordinary hop. A free bounce off a tree or water can spring back onto it. A slime bounce can fly over it and land farther along.
+ * You cannot land back on that opening hex for the rest of the turn. A later hop may fly over it.
  * Landing on another Blorp still offers Bounce or Bop. It does not hand them the slime.
  * Land on a slime token (anyone's): pick it up for +1 and one free bounce.
  * Free bounce: leave through one of the six sides and keep going, up to 2 hexes.
@@ -43,7 +43,7 @@ import { buildBoard } from "./map.js";
  * A bop that lands on another Blorp bumps that Blorp 1 hex in the same direction.
  * A pushed Blorp does not drop goo. They pick up fruit, slime, and a new crystal
  * on the landing hex. A slime picked up while pushed does not grant a free bounce.
- * Bop Armor: a bop still pushes you, but it cannot steal slime or fruit.
+ * Bop Armor: a bop still pushes you and can still take a slime, but it cannot take your fruit.
  * Treehopper: once per turn, land on a tree — on a move or during a free bounce — and treat it as another free bounce. You stop on the tree. The bounce does not fly past it.
  * A random player goes first. Every racer starts with the same goo.
  * Food and tokens never respawn.
@@ -371,8 +371,8 @@ export class Game {
         bounceReason: owedBounce,
         steal,
       };
-      if (hasUpgrade(other, "gooarmor")) {
-        this.note(`${player.name} pushes ${other.name}. Bop Armor blocks the steal.`);
+      if (hasUpgrade(other, "gooarmor") && steal === "fruit") {
+        this.note(`${player.name} pushes ${other.name}. Bop Armor keeps the fruit.`);
       } else {
         const prize = steal === "fruit" ? "a fruit" : "a slime";
         this.note(`${player.name} winds up a bop on ${other.name} for ${prize}!`);
@@ -445,10 +445,6 @@ export class Game {
       this.leaveOpeningDrop(player, from);
       this.movedThisTurn = true;
       if (this.status !== "playing") return;
-    } else {
-      // The hop after the opening step has landed somewhere else.
-      // A later hop, including the free bounce from a slime, may return.
-      this.freshDrop = null;
     }
 
     this.absorbFruit(player, q, r, false);
@@ -678,14 +674,15 @@ export class Game {
 
   stealFrom(actor, victim) {
     const stealFruit = this.phaseData?.steal === "fruit";
-    if (hasUpgrade(victim, "gooarmor")) {
-      this.note(`${victim.name}'s Bop Armor holds — no steal!`);
+    if (stealFruit && hasUpgrade(victim, "gooarmor")) {
+      this.note(`${victim.name}'s Bop Armor holds — the fruit stays!`);
       this.events.push({
         type: "bopSteal",
         actorId: actor.id,
         targetId: victim.id,
         stolen: 0,
         armored: true,
+        fruit: null,
       });
       return;
     }
@@ -934,9 +931,8 @@ export class Game {
           out.push({ q: h.q, r: h.r });
           break;
         }
-        // The hex you just left is not a normal landing. A tree or water bounce may spring back onto it.
-        const sprung = this.phaseData?.reason;
-        if (this.isFreshDrop(h) && sprung !== "tree" && sprung !== "water") continue;
+        // The opening hex stays closed for the rest of the turn, including a free bounce.
+        if (this.isFreshDrop(h)) continue;
         out.push({ q: h.q, r: h.r });
       }
     }

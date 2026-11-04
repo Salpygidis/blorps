@@ -106,7 +106,7 @@ export function describeResults(events = [], players = []) {
       } else if (steal?.armored) {
         lines.push({
           emoji: "🛡️",
-          text: `${actor} bopped ${target}, but ${target}'s Bop Armor held. Nothing was stolen.`,
+          text: `${actor} bopped ${target}, but ${target}'s Bop Armor kept the fruit.`,
         });
       } else if (steal && steal.fruit === null) {
         lines.push({

@@ -831,16 +831,36 @@ input {
 @media (max-width: 720px) {
   .scoreboard {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    align-items: stretch;
     width: auto;
     left: 12px;
     right: 12px;
     top: calc(136px + var(--safe-t));
-    max-height: 28vh;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
   }
   .player-card {
-    flex: 1;
-    min-width: 120px;
+    flex: 0 0 calc((100% - 16px) / 3);
+    min-width: calc((100% - 16px) / 3);
+    scroll-snap-align: start;
+    padding: 6px 8px;
+  }
+  .player-card .who {
+    font-size: 13px;
+  }
+  .player-card .who span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pips i {
+    width: 7px;
+    height: 7px;
   }
   .feed-dock {
     inset: auto;
