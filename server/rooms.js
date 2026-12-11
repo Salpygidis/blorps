@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { Game, uid } from "./game.js";
 import { applyBotAction, BOT_NAMES } from "./bot.js";
 import {
@@ -11,6 +12,8 @@ import {
 } from "../shared/constants.js";
 
 const IDLE_MS = 1000 * 60 * 90;
+const MAX_ROOMS = Number(process.env.MAX_ROOMS || 200);
+const MAX_ROOMS_PER_SOCKET = Number(process.env.MAX_ROOMS_PER_SOCKET || 3);
 const TURN_MS = {
   move: 90_000,
   bounce: 45_000,
@@ -19,11 +22,24 @@ const TURN_MS = {
   upgrade: 14_000,
 };
 
+function newSeatToken() {
+  return randomBytes(24).toString("base64url");
+}
+
+function tokensMatch(expected, provided) {
+  if (typeof expected !== "string" || typeof provided !== "string") return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(provided);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
 export class RoomManager {
   constructor(io) {
     this.io = io;
     this.rooms = new Map();
     this.bySocket = new Map();
+    this.createdBySocket = new Map();
     this.botDelayMs = Number(process.env.BOT_DELAY_MS || 2000);
   }
 
@@ -57,10 +73,18 @@ export class RoomManager {
     return `${name} ${uid("").slice(0, 3)}`;
   }
 
-  create(socket, { name, spectator, bots }) {
+  create(socket, { name, spectator, bots } = {}) {
+    if (this.rooms.size >= MAX_ROOMS) {
+      return { error: "The lobby is busy. Try again in a minute." };
+    }
+    const made = this.createdBySocket.get(socket.id) || 0;
+    if (made >= MAX_ROOMS_PER_SOCKET) {
+      return { error: "You already opened enough rooms from this tab." };
+    }
     const code = this.makeCode();
     const player = {
       id: uid("p"),
+      seatToken: newSeatToken(),
       name: this.sanitizeName(name),
       isSpectator: !!spectator,
       isBot: false,
@@ -76,6 +100,7 @@ export class RoomManager {
       botTimer: null,
     };
     this.rooms.set(code, room);
+    this.createdBySocket.set(socket.id, made + 1);
     this.bySocket.set(socket.id, { code, playerId: player.id });
     socket.join(code);
     if (!player.isSpectator) this.syncBots(room, bots);
@@ -83,7 +108,7 @@ export class RoomManager {
     return { room, player };
   }
 
-  join(socket, { code, name, spectator }) {
+  join(socket, { code, name, spectator } = {}) {
     const room = this.rooms.get(String(code || "").trim().toUpperCase());
     if (!room) return { error: "No room with that code." };
     const wantSpec = !!spectator || !!room.game;
@@ -97,6 +122,7 @@ export class RoomManager {
     }
     const player = {
       id: uid("p"),
+      seatToken: newSeatToken(),
       name: this.uniqueName(room, this.sanitizeName(name)),
       isSpectator: wantSpec,
       isBot: false,
@@ -123,11 +149,18 @@ export class RoomManager {
     return { room, player, spectating: player.isSpectator };
   }
 
-  rejoin(socket, { code, playerId }) {
+  rejoin(socket, { code, playerId, seatToken } = {}) {
     const room = this.rooms.get(String(code || "").trim().toUpperCase());
     if (!room) return { error: "Room is gone." };
     const player = room.lobby.find((p) => p.id === playerId);
-    if (!player) return { error: "That seat is gone." };
+    if (!player || player.isBot) return { error: "That seat is gone." };
+    if (!tokensMatch(player.seatToken, seatToken)) {
+      return { error: "That seat is gone." };
+    }
+    // Drop any prior socket still claiming this seat.
+    if (player.socketId && player.socketId !== socket.id) {
+      this.bySocket.delete(player.socketId);
+    }
     player.socketId = socket.id;
     player.connected = true;
     this.bySocket.set(socket.id, { code: room.code, playerId: player.id });
@@ -208,6 +241,7 @@ export class RoomManager {
     while (bots.length < n) {
       const bot = {
         id: uid("b"),
+        seatToken: null,
         name: this.uniqueName(room, BOT_NAMES[bots.length] || `Bot ${bots.length + 1}`),
         isSpectator: false,
         isBot: true,

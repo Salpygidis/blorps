@@ -21,6 +21,7 @@ const scene = new GameScene(canvas);
 
 const session = {
   playerId: sessionStorage.getItem("blorps.id") || "",
+  seatToken: sessionStorage.getItem("blorps.seat") || "",
   code: sessionStorage.getItem("blorps.code") || "",
   name: sessionStorage.getItem("blorps.name") || "",
   isHost: false,
@@ -136,11 +137,17 @@ els.code.addEventListener("keydown", (e) => {
 window.addEventListener("pointerdown", unlockAudio, { once: true });
 
 socket.on("connect", () => {
-  if (session.playerId && session.code) {
-    emit("room:rejoin", { code: session.code, playerId: session.playerId }).then((res) => {
+  if (session.playerId && session.seatToken && session.code) {
+    emit("room:rejoin", {
+      code: session.code,
+      playerId: session.playerId,
+      seatToken: session.seatToken,
+    }).then((res) => {
       if (res.error) {
         session.playerId = "";
+        session.seatToken = "";
         sessionStorage.removeItem("blorps.id");
+        sessionStorage.removeItem("blorps.seat");
         return;
       }
       remember(res);
@@ -211,11 +218,13 @@ function botCount(lobby) {
 
 function remember(res) {
   session.playerId = res.playerId;
+  session.seatToken = res.seatToken || session.seatToken;
   session.code = res.code;
   session.isHost = res.isHost;
   session.isSpectator = res.isSpectator;
   session.name = res.name;
   sessionStorage.setItem("blorps.id", res.playerId);
+  if (session.seatToken) sessionStorage.setItem("blorps.seat", session.seatToken);
   sessionStorage.setItem("blorps.code", res.code);
   sessionStorage.setItem("blorps.name", res.name);
   scene.setLocal(res.playerId);

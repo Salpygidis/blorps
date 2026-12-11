@@ -130,4 +130,39 @@ describe("multiplayer rooms", () => {
     assert.equal(racers.every((p) => p.slime === START_SLIME), true);
     a.close();
   });
+
+  it("survives a null socket payload without dropping the server", { timeout: 8000 }, async () => {
+    const a = client(port);
+    await wait(a, "connect");
+    const bad = await ask(a, "room:create", null);
+    assert.equal(typeof bad.error === "string" || !!bad.code, true);
+    const health = await ask(a, "room:join", null);
+    assert.ok(health.error || health.code);
+    a.close();
+  });
+
+  it("rejects seat takeover without the private seat token", { timeout: 8000 }, async () => {
+    const a = client(port);
+    const b = client(port);
+    await Promise.all([wait(a, "connect"), wait(b, "connect")]);
+    const created = await ask(a, "room:create", { name: "Pip" });
+    assert.ok(created.seatToken);
+    assert.ok(created.playerId);
+
+    const stolen = await ask(b, "room:rejoin", {
+      code: created.code,
+      playerId: created.playerId,
+    });
+    assert.ok(stolen.error);
+
+    const ok = await ask(b, "room:rejoin", {
+      code: created.code,
+      playerId: created.playerId,
+      seatToken: created.seatToken,
+    });
+    assert.equal(ok.playerId, created.playerId);
+    assert.equal(ok.seatToken, created.seatToken);
+    a.close();
+    b.close();
+  });
 });

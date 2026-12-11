@@ -4,16 +4,19 @@
  * Liquid-Tile and Single-Hex become one hex each: radius 1, bottom on y=0,
  * a vertex toward the pointy-top direction (about +30 degrees).
  *
- * Source (not required at runtime):
- *   OneDrive/Documents/SOURCE/3D/OBJ Files/foundation.STL
- *   OneDrive/Documents/SOURCE/3D/OBJ Files/Liquid-Tile.obj
- *   OneDrive/Documents/SOURCE/3D/OBJ Files/Single-Hex.obj
+ * Expects local source files (not required at runtime):
+ *   foundation.STL, Liquid-Tile.obj, Single-Hex.obj
+ *
+ * Source folder: set BLORPS_MODEL_SRC, or pass it as the first CLI arg.
  */
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-const SRC = "C:/Users/Owner/OneDrive/Documents/SOURCE/3D/OBJ Files";
+const SRC =
+  process.env.BLORPS_MODEL_SRC ||
+  process.argv[2] ||
+  path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "model-src");
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "public", "models");
 
 function rotateY(p, phi) {
