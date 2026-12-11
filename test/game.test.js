@@ -139,7 +139,7 @@ describe("core rules", () => {
     assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), true);
   });
 
-  it("can bounce back to the starting hex after a later slime", () => {
+  it("cannot return to the opening hex on a later bounce this turn", () => {
     const g = twoPlayers({
       slimes: [{ id: "s1", q: 2, r: 0, ownerId: "b", color: "#fff" }],
     });
@@ -147,10 +147,10 @@ describe("core rules", () => {
     assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
     g.clickHex("a", 2, 0);
     assert.equal(g.phase, "bounce");
-    assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), true);
-    assert.equal(g.clickHex("a", 0, 0).ok, true);
-    assert.equal(g.playerById("a").q, 0);
-    assert.equal(g.playerById("a").r, 0);
+    assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
+    assert.equal(g.clickHex("a", 0, 0).ok, false);
+    assert.equal(g.playerById("a").q, 2);
+    assert.equal(g.legalHexes().some((h) => h.q === 1 && h.r === 0), true);
   });
 
   it("eats fruit for 1 point each and does not respawn it", () => {
@@ -697,7 +697,7 @@ describe("core rules", () => {
     assert.equal(g.clickHex("b", 7, 0).ok, false);
   });
 
-  it("springs back off a tree on the free bounce", () => {
+  it("will not bounce back onto the opening hex from a tree", () => {
     const g = twoPlayers();
     g.playerById("a").q = 2;
     g.playerById("a").r = -1;
@@ -706,10 +706,12 @@ describe("core rules", () => {
     g.clickHex("a", 3, -1);
     assert.equal(g.phase, "bounce");
     assert.equal(g.events.find((e) => e.type === "freeBounce").reason, "tree");
-    assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === -1), true);
-    assert.equal(g.clickHex("a", 2, -1).ok, true);
-    assert.equal(g.playerById("a").q, 2);
-    assert.equal(g.playerById("a").r, -1);
+    assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === -1), false);
+    assert.equal(g.clickHex("a", 2, -1).ok, false);
+    assert.equal(g.playerById("a").q, 3);
+    assert.equal(g.legalHexes().some((h) => h.q === 4 && h.r === -1), true);
+    assert.equal(g.clickHex("a", 4, -1).ok, true);
+    assert.equal(g.playerById("a").q, 4);
   });
 
   it("lets Treehopper move onto one tree per turn and bounce off it", () => {
@@ -821,7 +823,8 @@ describe("core rules", () => {
     assert.equal(g.playerById("a").r, 1);
     assert.equal(g.phase, "bounce");
     assert.equal(g.events.find((e) => e.type === "freeBounce").reason, "water");
-    assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === 0), true);
+    assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === 0), false);
+    assert.equal(g.clickHex("a", 2, 0).ok, false);
     assert.equal(g.clickHex("a", 2, -1).ok, true);
     assert.equal(g.playerById("a").r, -1);
     assert.equal(g.phase, "move");
@@ -1018,7 +1021,7 @@ describe("core rules", () => {
     assert.equal(g.playerById("b").r, 0);
   });
 
-  it("Bop Armor pushes without stealing slime or fruit", () => {
+  it("Bop Armor keeps the fruit and still gives up a slime", () => {
     const g = twoPlayers();
     g.playerById("a").q = 1;
     g.playerById("a").upgrades.push({ id: "superbounce" });
@@ -1035,11 +1038,11 @@ describe("core rules", () => {
     assert.equal(g.legalHexes().some((h) => h.q === 5 && h.r === 0), true);
     g.clickHex("a", 5, 0);
     assert.equal(g.playerById("b").q, 5);
-    assert.equal(g.playerById("b").slime, 5);
+    assert.equal(g.playerById("b").slime, 4);
     assert.equal(g.playerById("b").basket[0].type, "apple");
-    assert.equal(g.playerById("a").slime, START_SLIME - 1);
-    assert.equal(g.events.find((e) => e.type === "bopSteal").stolen, 0);
-    assert.equal(g.events.find((e) => e.type === "bopSteal").armored, true);
+    assert.equal(g.playerById("a").slime, START_SLIME);
+    assert.equal(g.events.find((e) => e.type === "bopSteal").stolen, 1);
+    assert.equal(g.events.find((e) => e.type === "bopSteal").armored, undefined);
 
     g.slimes = [];
     g.playerById("a").q = 1;
@@ -1055,7 +1058,7 @@ describe("core rules", () => {
     assert.equal(g.uiHints().range, 3);
     g.clickHex("a", 4, 0);
     assert.equal(g.playerById("b").q, 4);
-    assert.equal(g.playerById("b").slime, 5);
+    assert.equal(g.playerById("b").slime, 4);
     assert.equal(g.playerById("a").slime, aBefore);
     assert.equal(g.playerById("b").basket[0].id, "ap");
     assert.equal(g.events.find((e) => e.type === "bopSteal").armored, true);

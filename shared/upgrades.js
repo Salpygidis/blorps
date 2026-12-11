@@ -45,7 +45,7 @@ export const UPGRADES = {
     id: "gooarmor",
     name: "Bop Armor",
     emoji: "🛡️",
-    desc: "When you are bopped, they push you but cannot steal slime or fruit.",
+    desc: "When you are bopped, they can take a slime, but they cannot take your fruit.",
   },
   longreach: {
     id: "longreach",

@@ -131,7 +131,7 @@ describe("result notifications", () => {
       ],
       players
     );
-    assert.equal(armor[0].text, "Pip bopped Goo, but Goo's Bop Armor held. Nothing was stolen.");
+    assert.equal(armor[0].text, "Pip bopped Goo, but Goo's Bop Armor kept the fruit.");
 
     const none = describeResults(
       [
