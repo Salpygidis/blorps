@@ -866,7 +866,7 @@ input {
     inset: auto;
     left: 0;
     top: calc(200px + var(--safe-t));
-    bottom: calc(120px + var(--safe-b));
+    bottom: calc(12px + var(--safe-b));
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -926,8 +926,18 @@ input {
     font-size: 14px;
   }
   .inventory {
-    bottom: calc(120px + var(--safe-b));
+    bottom: calc(12px + var(--safe-b));
     width: min(210px, 52vw);
     max-height: 30vh;
+  }
+  .hud:has(.end-btn:not(.hidden)) .inventory,
+  .hud:has(.action-bar:not(.hidden)) .inventory {
+    bottom: calc(70px + var(--safe-b));
+  }
+  .hud:has(.action-bar:not(.hidden) .btn:nth-child(3)) .inventory {
+    bottom: calc(128px + var(--safe-b));
+  }
+  .feed-dock.open {
+    bottom: calc(180px + var(--safe-b));
   }
 }

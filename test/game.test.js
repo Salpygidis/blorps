@@ -95,15 +95,15 @@ describe("core rules", () => {
     assert.equal(g.events.find((e) => e.type === "freeBounce").range, 2);
   });
 
-  it("will not bounce back onto the slime left behind this turn", () => {
+  it("locks the starting hex on the first move and opens it on the second", () => {
     const g = twoPlayers({
       slimes: [{ id: "s1", q: 3, r: 0, ownerId: "b", color: "#fff" }],
     });
     g.playerById("a").q = 2;
     g.beginTurn(0);
+    assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === 0), false);
     g.clickHex("a", 3, 0);
     assert.equal(g.phase, "bounce");
-    assert.equal(g.slimes.length, 1);
     assert.equal(g.slimes[0].q, 2);
     assert.equal(g.slimes[0].ownerId, "a");
     assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === 0), false);
@@ -112,17 +112,31 @@ describe("core rules", () => {
     assert.equal(g.legalHexes().some((h) => h.q === 1 && h.r === 0), true);
     assert.equal(g.clickHex("a", 1, 0).ok, true);
     assert.equal(g.playerById("a").q, 1);
-    assert.equal(g.slimes.some((s) => s.q === 2 && s.r === 0), true);
-
-    g.beginTurn(0);
-    g.playerById("a").q = 3;
-    g.phase = "bounce";
-    g.phaseData = { reason: "slime" };
+    assert.equal(g.phase, "move");
     assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === 0), true);
+    assert.equal(g.clickHex("a", 2, 0).ok, true);
+    assert.equal(g.playerById("a").q, 2);
   });
 
-  it("will not step back onto the hex you left on the first move", () => {
+  it("rejects a direct return after the first move and allows it after the second", () => {
     const g = twoPlayers();
+    g.playerById("a").upgrades.push({ id: "longreach" });
+    g.beginTurn(0);
+    assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
+    assert.equal(g.clickHex("a", 1, 0).ok, true);
+    assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
+    assert.equal(g.clickHex("a", 0, 0).ok, false);
+    assert.equal(g.playerById("a").q, 1);
+    assert.equal(g.clickHex("a", 1, -1).ok, true);
+    assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), true);
+    assert.equal(g.clickHex("a", 0, 0).ok, true);
+    assert.equal(g.playerById("a").q, 0);
+    assert.equal(g.playerById("a").r, 0);
+  });
+
+  it("opens the starting hex again after the first move", () => {
+    const g = twoPlayers();
+    assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
     g.clickHex("a", 1, 0);
     assert.equal(g.phase, "move");
     assert.equal(g.current().id, "a");
@@ -130,27 +144,27 @@ describe("core rules", () => {
     assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
     assert.equal(g.clickHex("a", 0, 0).ok, false);
     assert.equal(g.playerById("a").q, 1);
-    assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === 0), true);
 
-    g.beginTurn(0);
     g.playerById("a").q = 1;
     g.playerById("a").r = 0;
+    g.beginTurn(0);
     assert.equal(g.freshDrop, null);
     assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), true);
   });
 
-  it("cannot return to the opening hex on a later bounce this turn", () => {
+  it("can return to the opening hex on a later bounce this turn", () => {
     const g = twoPlayers({
       slimes: [{ id: "s1", q: 2, r: 0, ownerId: "b", color: "#fff" }],
     });
+    assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
     g.clickHex("a", 1, 0);
     assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
     g.clickHex("a", 2, 0);
     assert.equal(g.phase, "bounce");
-    assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
-    assert.equal(g.clickHex("a", 0, 0).ok, false);
-    assert.equal(g.playerById("a").q, 2);
-    assert.equal(g.legalHexes().some((h) => h.q === 1 && h.r === 0), true);
+    assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), true);
+    assert.equal(g.clickHex("a", 0, 0).ok, true);
+    assert.equal(g.playerById("a").q, 0);
+    assert.equal(g.playerById("a").r, 0);
   });
 
   it("eats fruit for 1 point each and does not respawn it", () => {
@@ -472,8 +486,8 @@ describe("core rules", () => {
     assert.equal(g.legalHexes().some((h) => h.q === 3 && h.r === 0), true);
     assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === 1), false);
     assert.equal(g.legalHexes().some((h) => h.q === 0 && h.r === 0), false);
-    assert.equal(g.clickHex("a", 0, 0).ok, false);
-    assert.equal(g.playerById("a").q, 1);
+    assert.equal(g.clickHex("a", 3, 0).ok, true);
+    assert.equal(g.playerById("a").q, 3);
     assert.equal(g.slimes[0].q, 0);
   });
 
@@ -697,12 +711,13 @@ describe("core rules", () => {
     assert.equal(g.clickHex("b", 7, 0).ok, false);
   });
 
-  it("will not bounce back onto the opening hex from a tree", () => {
+  it("will not bounce back onto the opening hex from the first tree landing", () => {
     const g = twoPlayers();
     g.playerById("a").q = 2;
     g.playerById("a").r = -1;
     g.playerById("a").upgrades.push({ id: "treehopper" });
     g.beginTurn(0);
+    assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === -1), false);
     g.clickHex("a", 3, -1);
     assert.equal(g.phase, "bounce");
     assert.equal(g.events.find((e) => e.type === "freeBounce").reason, "tree");
@@ -824,7 +839,6 @@ describe("core rules", () => {
     assert.equal(g.phase, "bounce");
     assert.equal(g.events.find((e) => e.type === "freeBounce").reason, "water");
     assert.equal(g.legalHexes().some((h) => h.q === 2 && h.r === 0), false);
-    assert.equal(g.clickHex("a", 2, 0).ok, false);
     assert.equal(g.clickHex("a", 2, -1).ok, true);
     assert.equal(g.playerById("a").r, -1);
     assert.equal(g.phase, "move");

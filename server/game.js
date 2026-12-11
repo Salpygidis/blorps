@@ -25,7 +25,8 @@ import { buildBoard } from "./map.js";
  * Slip-n-Slide: once per turn, landing on water — on a move or during a free bounce — is another free bounce.
  * First move of the turn: leave 1 slime token on the hex you started from, and pay
  * that point before anything on the landing hex counts. You always keep at least 1 slime.
- * You cannot land back on that opening hex for the rest of the turn. A later hop may fly over it.
+ * The opening hex stays closed for the first move and the action right after it.
+ * Once a second move has landed, later hops and bounces can jump back onto it.
  * Landing on another Blorp still offers Bounce or Bop. It does not hand them the slime.
  * Land on a slime token (anyone's): pick it up for +1 and one free bounce.
  * Free bounce: leave through one of the six sides and keep going, up to 2 hexes.
@@ -63,6 +64,8 @@ export class Game {
     this.phaseData = {};
     this.remainingMove = 0;
     this.movedThisTurn = false;
+    this.movesTaken = 0;
+    this.turnOrigin = null;
     this.freshDrop = null;
     this.treeHopUsed = false;
     this.waterSlideUsed = false;
@@ -238,6 +241,8 @@ export class Game {
     this.phase = "move";
     this.phaseData = {};
     this.movedThisTurn = false;
+    this.movesTaken = 0;
+    this.turnOrigin = p ? { q: Number(p.q), r: Number(p.r) } : null;
     this.freshDrop = null;
     this.treeHopUsed = false;
     this.waterSlideUsed = false;
@@ -469,6 +474,7 @@ export class Game {
       const cost = this.moveCost(player, from, { q, r });
       this.remainingMove = Math.max(0, this.remainingMove - cost);
     }
+    if (kind === "move" || kind === "bounce") this.movesTaken += 1;
 
     const slimeBounce = this.absorbSlimeToken(player, q, r);
     if (this.status !== "playing") return;
@@ -858,11 +864,6 @@ export class Game {
     return true;
   }
 
-  isFreshDrop(h) {
-    if (!this.freshDrop || !h) return false;
-    return Number(h.q) === Number(this.freshDrop.q) && Number(h.r) === Number(this.freshDrop.r);
-  }
-
   legalHexes() {
     if (this.status !== "playing") return [];
     const p = this.current();
@@ -871,6 +872,16 @@ export class Game {
     if (this.phase === "bounce") return this.legalBounceHexes(p);
     if (this.phase === "bop") return this.legalBopHexes(p);
     return [];
+  }
+
+  /**
+   * The opening hex stays closed for the first move and the action right after it.
+   * Once a second move has landed, later hops and bounces may return.
+   */
+  openingHexClosed(h) {
+    if (!this.turnOrigin || !h) return false;
+    if (Number(h.q) !== Number(this.turnOrigin.q) || Number(h.r) !== Number(this.turnOrigin.r)) return false;
+    return (this.movesTaken || 0) < 2;
   }
 
   /** Flat and downhill cost 1. Climbing costs 2 under 6 points, or 1 at 6 points or more. */
@@ -887,7 +898,7 @@ export class Game {
     const out = [];
     const seen = new Set();
     const add = (h) => {
-      if (this.isFreshDrop(h)) return;
+      if (this.openingHexClosed(h)) return;
       const k = key(h.q, h.r);
       if (seen.has(k)) return;
       seen.add(k);
@@ -928,11 +939,11 @@ export class Game {
         if (hex.terrain === "tree") {
           // Stop on the tree when Treehopper is still unused. Do not fly past it.
           if (!(hasUpgrade(p, "treehopper") && !this.treeHopUsed)) break;
-          out.push({ q: h.q, r: h.r });
+          if (!this.openingHexClosed(h)) out.push({ q: h.q, r: h.r });
           break;
         }
-        // The opening hex stays closed for the rest of the turn, including a free bounce.
-        if (this.isFreshDrop(h)) continue;
+        // A bounce from the first landing can fly over the opening hex, not land on it.
+        if (this.openingHexClosed(h)) continue;
         out.push({ q: h.q, r: h.r });
       }
     }
